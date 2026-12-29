@@ -1,0 +1,10 @@
+import './prepare.mjs';
+import {build} from 'vite';
+import {cp, readdir, readFile,writeFile} from 'node:fs/promises';
+import {resolve,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=dirname(fileURLToPath(import.meta.url)),src=resolve(root,'staging'),output=resolve(root,'dist');
+await build({root:src,envDir:root,publicDir:false,build:{outDir:output,emptyOutDir:true}});
+for(const f of await readdir(src))if(f==='app.js'||f==='manifest.webmanifest'||f.endsWith('.png'))await cp(resolve(src,f),resolve(output,f));
+const html=await readFile(resolve(output,'index.html'),'utf8');
+if(!html.includes('app.js?v=15'))throw Error('Missing calculator source in build');
