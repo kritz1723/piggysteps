@@ -52,14 +52,14 @@ const button=(attr,label,cls='soft')=>'<button class="'+cls+'" '+attr+'>'+label+
 const add=button('data-page="Create"','＋ New habit','primary');
 function card(h,d){
  const done=won(h,d);
- return button('data-log="'+h.id+'"',tile(h.i)+'<b>'+esc(h.name)+'<small>'+info(h,d)+'</small></b><span class="round '+(done?'win':'')+'">'+(done?'✓':h.logs[d]===null?'Ⅱ':'+')+'</span>','item')
+ return button('data-log="'+h.id+'"',tile(h.i)+'<b>'+esc(h.name)+'<small>'+info(h,d)+'</small></b><span class="round '+(done?'win':'')+'">'+(done?'✓':h.logs[d]===null?'Ⅱ':'+')+'</span>',done?'item checked':'item')
 }
 function dashboard(){
- if(!habits.length)return hero('Daily habit tracker','Little steps.<br>Big change.','Pick one thing you want to do more often.',add)+
- '<div class="head"><h2>Choose a starting point</h2></div><div class="grid">'+ideas.map(([name,m,a,u],i)=>button('data-new="'+i+'"',tile(i)+'<b>'+name+'<small>'+(['2 litres a day','10 pages a day','20 minutes','Daily check-in','7–9 hours','Set a savings goal','90 minutes or less','3 days a week','Daily check-in','Your own rules'][i])+'</small></b><span class="round">+</span>','item')).join('')+'</div>';
+ if(!habits.length)return hero('Your first habit','What would you<br>like to track?','Choose a habit below or make your own.',button('data-new="9"','Create my own'))+
+ '<div class="head"><h2>Habit ideas</h2></div><div class="grid ideas">'+ideas.slice(0,9).map(([name,m,a,u],i)=>button('data-new="'+i+'"',tile(i)+'<b>'+name+'<small>'+(['2 litres a day','10 pages a day','20 minutes','Daily check-in','7–9 hours','Set a savings goal','90 minutes or less','3 days a week','Daily check-in','Your own rules'][i])+'</small></b><span class="round">+</span>','item')).join('')+'</div>';
  const list=habits.filter(h=>active(h,day)),pending=list.filter(h=>h.logs[day]!==null),count=pending.filter(h=>won(h,day)).length;
- return hero(fmt(day),pending.length?count+' of '+pending.length+' done':'A day to rest',pending.length?(count===pending.length?'You did it. Enjoy the moment.':'Every check-in helps you learn.'):'No habits due.',day===today()?add:button('data-date="'+today()+'"','Back to today'),Math.ceil(count*9/(pending.length||1)))+
- '<div class="week">'+seq(7).map(i=>{const d=shift(day,i-6);return button('data-date="'+d+'"','<small>'+fmt(d,{weekday:'short'})+'</small>'+Number(d.slice(-2)),d===day?'active':'')}).join('')+'</div><div class="head"><h2>'+(day===today()?'Today’s habits':'Daily log')+'</h2>'+button('data-manage','Manage')+'</div><div class="stack">'+list.map(h=>card(h,day)).join('')+'</div>'
+ return hero(fmt(day),pending.length?count+' of '+pending.length+' done':'A day to rest',pending.length?(count===pending.length?'All scheduled habits complete.':(pending.length-count)+' left to complete.'):'No habits due.',day===today()?'':button('data-date="'+today()+'"','Back to today'),Math.ceil(count*9/(pending.length||1)))+
+ '<div class="week">'+seq(7).map(i=>{const d=shift(day,i-6);return button('data-date="'+d+'"','<small>'+fmt(d,{weekday:'short'})+'</small>'+Number(d.slice(-2)),d===day?'active':'')}).join('')+'</div><div class="head"><h2>'+(day===today()?'Today’s habits':'Daily log')+'</h2>'+button('data-manage','Manage')+'</div><div class="stack">'+list.slice().sort((a,b)=>Number(won(a,day)||a.logs[day]===null)-Number(won(b,day)||b.logs[day]===null)).map(h=>card(h,day)).join('')+'</div>'
 }
 function calendar(){
  const first=month+'-01',last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate();
@@ -67,6 +67,11 @@ function calendar(){
  const d=shift(first,i),list=habits.filter(h=>active(h,d)&&h.logs[d]!==null),n=list.filter(h=>won(h,d)).length;
  return button('data-date="'+d+'" '+(d>today()?'disabled':''),(i+1)+'<small>'+(list.length&&d<=today()?n+'/'+list.length:'–')+'</small>',list.length&&n===list.length?'win':'')
  }).join('')+'</div><small>Wins / habits due · Tap a date to review your log.</small></div>'
+}
+function plant(n,i){
+ const stage=[1,3,7,30].filter(t=>n>=t).length;
+ const y=75-12*stage,color=['#e79471','#eac266','#cd839c'][i%3];
+ return '<svg viewBox="0 0 150 120" width="142" aria-hidden="true"><ellipse cx="75" cy="108" rx="40" ry="5" fill="#e0e7dc"/><path d="M75 89Q68 61 75 '+y+'" stroke="#356d51" stroke-width="3" fill="none"/>'+seq(stage+1).map(j=>'<path transform="translate(73 '+(81-j*10)+') scale('+(j%2?1:-1)+' 1)" d="M0 0Q4 -19 26 -14Q19 3 0 0" fill="'+(j%2?'#599568':'#30765c')+'"/>').join('')+(stage>=2?'<g transform="translate(75 '+y+') scale('+(stage/4)+')">'+seq(7).map(j=>'<ellipse transform="rotate('+j*360/7+')" cy="-12" rx="8" ry="11" fill="'+color+'"/>').join('')+'<circle r="8" fill="#ffe79a"/></g>':'')+'<path d="M49 80H101L94 108H56Z" fill="#ba6546"/><rect x="45" y="76" width="60" height="10" rx="3" fill="#e0966c"/></svg>'
 }
 function summary(garden){
  const days=new Set(),cards=habits.map(h=>{
@@ -82,9 +87,9 @@ function summary(garden){
  if(!won(h,d))break;run++
  }}
  const n=wins.length;
- if(garden)return '<article class="panel plant">'+(['🌱','🌿','🌷','🌻','🌳'][[1,3,7,30].filter(x=>n>=x).length])+'<b>'+esc(h.name)+'</b><small>'+n+(n===1?' win':' wins')+'</small></article>';
+ if(garden)return '<article class="panel plant">'+plant(n,h.i)+'<b>'+esc(h.name)+'</b><small>'+n+(n===1?' win':' wins')+'</small></article>';
  const last=wins.filter(d=>d>=shift(today(),-29)).length;
- return '<article class="panel"><div class="row">'+tile(h.i)+'<b>'+esc(h.name)+'</b></div><p>'+last+(last===1?' win':' wins')+' in 30 days · '+n+' all time</p><small>Streak · '+run+(h.mode==='weekly'?' weeks':' scheduled days')+'</small><div class="bar"><div style="width:'+last/30*100+'%"></div></div></article>'
+ return '<article class="panel"><div class="row">'+tile(h.i)+'<b>'+esc(h.name)+'</b></div><p>'+last+(last===1?' win':' wins')+' in 30 days · '+n+' all time</p><small>Streak · '+run+(h.mode==='weekly'?(run===1?' week':' weeks'):(run===1?' scheduled day':' scheduled days'))+'</small><div class="trend" aria-label="Last 30 days">'+seq(30).map(j=>{const d=shift(today(),j-29);return '<i title="'+d+'" class="'+(wins.includes(d)?'hit':due(h,d)&&h.logs[d]!==null?'due':'off')+'"></i>'}).join('')+'</div><small>Green marks a win · Oldest first</small></article>'
  });
  return hero(garden?'My garden':'Insights',days.size+(days.size===1?' active day':' active days'),garden?'Each habit grows at 1, 3, 7 and 30 wins.':'Days with at least one win across your habits.',habits.length?'':add,Math.min(9,days.size))+'<div class="head"><h2>'+(garden?'Your plants':'Last 30 days')+'</h2>'+button('data-manage','Manage')+'</div><div class="grid">'+cards.join('')+'</div>'
 }

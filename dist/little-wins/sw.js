@@ -1,4 +1,4 @@
-const cache='little-wins-v1',assets=['./','./index.html','./app.js','./style.css','./manifest.webmanifest','./small.png','./icon.png'];
+const cache='little-wins-v2',assets=['./','./index.html','./app.js','./style.css','./manifest.webmanifest','./small.png','./icon.png'];
 self.oninstall=e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(assets)).then(()=>self.skipWaiting()));
 self.onactivate=e=>e.waitUntil(self.clients.claim());
 self.onfetch=e=>{
