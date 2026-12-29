@@ -96,8 +96,48 @@ for(const id of ['habitWeek','paceGrid'])$(id).addEventListener('click',e=>{
  boardDate=b.dataset.logDate;renderAll();navigate('daily');
 });
 function streakStats(schemes,today){const days=new Set(),misses=new Set();for(const s of schemes){for(const date of Object.keys(s.marks)){if(date>today||date<s.from||date>effectiveEnd(s))continue;if(actualOn(s,date)>0)days.add(date);else if(s.marks[date]==='no')misses.add(date)}}const ordered=[...days].sort();let run=0,best=0,prev=null;for(const d of ordered){run=prev&&Date.parse(d)-Date.parse(prev)===DAY?run+1:1;best=Math.max(best,run);prev=d}let current=0;const yesterday=dateKey(new Date(Date.parse(today)-DAY));let t=Date.parse(days.has(today)||misses.has(today)?today:yesterday);while(days.has(dateKey(new Date(t)))){current++;t-=DAY}return{days,misses,current,best}}
+function flower(x,y,height,color,open){
+ const petals=Array.from({length:8},(_,i)=>'<ellipse cy="-12" rx="6.8" ry="10" transform="rotate('+45*i+')" fill="'+color+'"/>').join('');
+ return '<g transform="translate('+x+' '+y+')"><path d="M0 0Q-6 -15 0 -'+height+'" fill="none" stroke="#24644c" stroke-width="4" stroke-linecap="round"/><path fill="#2d7857" d="M-2 -6Q-24 -6 -25 -24Q-6 -24 -2 -6"/><path fill="#498f53" d="M-2 -12Q3 -32 20 -31Q18 -14 -2 -12"/>'+(open?'<g transform="translate(0 -'+height+')">'+petals+'<circle r="9" fill="#88472e"/><circle r="6" fill="#ffda70"/></g>':'')+'</g>';
+}
+function gardenScene(n){
+ const palette=['#ff9881','#fff6df','#ffd155','#ffb7ce','#fbb455','#ebc6ff','#fff1a6'];
+ const blossoms=palette.map((c,i)=>flower(47+i*64,159+(i%2)*17, i%2?46:66,c,i<n)).join('');
+ return `<svg viewBox="0 0 480 200"><defs><linearGradient id="morning" x2="0" y2="1"><stop stop-color="#96d9d4"/><stop offset="1" stop-color="#fff1c3"/></linearGradient></defs>
+ <rect width="480" height="200" fill="url(#morning)"/><circle cx="385" cy="48" r="34" fill="#ffecac"/><path fill="#fffdf2" d="M35 53q0-17 23-16a20 20 0 0 1 39 2q18-2 19 14zM231 33q0-10 14-9a14 14 0 0 1 27 2q12-1 13 7z"/>
+ <path fill="#8bc7a4" d="M0 112Q88 35 221 117T480 80V200H0Z"/><path fill="#5caa84" d="M0 128Q100 170 276 99T480 115V200H0Z"/>
+ <path fill="#b5d983" d="M0 120Q130 103 245 130T480 123V200H0Z"/>
+ <path fill="#8ac16c" d="M0 159Q122 121 267 153T480 143V200H0Z"/>
+ ${blossoms}<path fill="#67a963" d="M0 178Q115 169 236 183T480 170V200H0Z"/>
+ ${Array.from({length:19},(_,i)=>'<circle cx="'+(9+i*25)+'" cy="'+(184+i*7%14)+'" r="2.3" fill="#ffeaba"/>').join('')}</svg>`;
+}
+function gardenAwards(h){
+ const count=h.days.size;
+ return [['First sprout',1,count],['Rooted',3,h.best,true],['In bloom',7,count],['Steady week',7,h.best,true],['Wildflower',30,count],['Evergreen',100,count]];
+}
+function renderGarden(h){
+ const count=h.days.size, blooms=count?1+(count-1)%7:0,bed=Math.max(1,Math.ceil(count/7));
+ $('gardenHome').hidden=!app.schemes.length;
+ $('landscape').innerHTML=gardenScene(blooms);
+ $('bloomLabel').textContent='Bed '+bed+' · '+blooms+' / 7';
+ $('growth').textContent=!count?'Log a day you saved to grow your first flower.':(count===1?'1 flower grown. ':count+' flowers grown. ')+(blooms===7?'Bed complete! Your next saving day starts a new one.':'One flower per day saved, across all goals.');
+ const awards=gardenAwards(h);
+ $('awardCount').textContent='Badges · '+awards.filter(([,target,n])=>n>=target).length+' of '+awards.length+' earned';
+ $('awards').innerHTML=awards.map(([title,target,n,streak],i)=>{
+ const earned=n>=target;
+ return '<article class="'+(earned?'earned':'locked')+'"><svg aria-hidden="true" viewBox="0 0 64 64"><path d="M13 36L6 62L21 56L28 64L34 38L42 64L49 56L60 62L51 35" fill="#bd6555"/><circle cx="32" cy="26" r="25" fill="#ffda88"/><circle cx="32" cy="26" r="20" fill="'+['#377760','#536fb4','#b64e73','#8258a3','#bd6235','#245747'][i]+'"/><path d="M32 10L36 21L48 22L39 30L42 42L32 35L22 42L25 30L16 22L28 21Z" fill="#fff4c6"/></svg><b>'+title+'</b><small>'+target+(streak?' in a row':target===1?' day saved':' days saved')+'</small><small>'+(earned?'✓ Earned':n+' / '+target)+'</small></article>';
+ }).join('');
+ $('privateStats').textContent=count+(count===1?' day saved':' days saved')+' · Current streak '+h.current+' · Best streak '+h.best;
+}
+$('privacyBtn').onclick=()=>{
+ renderGarden(streakStats(app.schemes,localToday()));
+ $('privateGarden').append($('garden'));
+ $('privateView').showModal();
+};
+$('unmask').onclick=()=>$('privateView').close();
+$('privateView').onclose=()=>$('gardenHome').append($('garden'));
 function renderHabits(totals){const today=localToday(),h=streakStats(app.schemes,today);$('habitPanel').hidden=false;
-renderPace(h,today);const first=!app.schemes.length;
+renderGarden(h);renderPace(h,today);const first=!app.schemes.length;
 $('streakLabel').textContent=first?'Your savings habit':'Current streak';
 $('currentStreak').textContent=first?'Day':h.current;
 $('dayUnit').textContent=first?'one':h.current===1?'day':'days';

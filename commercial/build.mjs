@@ -7,4 +7,4 @@ const root=dirname(fileURLToPath(import.meta.url)),src=resolve(root,'staging'),o
 await build({root:src,envDir:root,publicDir:false,build:{outDir:output,emptyOutDir:true}});
 for(const f of await readdir(src))if(f==='app.js'||f==='manifest.webmanifest'||f.endsWith('.png'))await cp(resolve(src,f),resolve(output,f));
 const html=await readFile(resolve(output,'index.html'),'utf8');
-if(!html.includes('app.js?v=17'))throw Error('Missing calculator source in build');
+if(!html.includes('app.js?v=18'))throw Error('Missing calculator source in build');
