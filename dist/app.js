@@ -47,16 +47,64 @@ function openAmount(s,date){const planned=amountOn(s,date);if(planned===null)ret
 $('cancelAmount').onclick=()=>$('amountDialog').close();$('clearAmount').onclick=()=>{const s=app.schemes.find(t=>t.id===amountEdit?.id);if(!s)return;clearEntry(s,amountEdit.date);persist();render();$('amountDialog').close();toast('Entry cleared')};$('amountForm').onsubmit=e=>{e.preventDefault();const s=app.schemes.find(t=>t.id===amountEdit?.id),v=Number($('actualInput').value);if(!s||$('actualInput').value===''||!Number.isFinite(v)||v<0||v>1e12)return;const milestone=recordAmount(s,amountEdit.date,v);persist();render();$('amountDialog').close();toast(milestone?'Milestone reached: '+milestone+'% — '+s.name:'Check-in logged')};
 const reminderKey='save-a-little-reminder-v1';let reminder=null;
 try{const r=JSON.parse(localStorage.getItem(reminderKey));if(r&&/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))reminder=r}catch{}
+let paceMonth='';
+const paceKey='piggysteps-weekly-days';
+$('paceGoal').innerHTML=Array.from({length:7},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+(i?' days':' day')+' / week</option>').join('');
+$('paceGoal').value='3';
+try{const saved=localStorage.getItem(paceKey);if(/^[1-7]$/.test(saved))$('paceGoal').value=saved}catch{}
+$('paceGoal').onchange=()=>{try{localStorage.setItem(paceKey,$('paceGoal').value)}catch{toast('Weekly goal changed for this session only.')}renderAll()};
+function paceWeek(days,today){
+ const offset=(new Date(today).getUTCDay()+6)%7;
+ const keyAt=i=>dateKey(new Date(Date.parse(today)+(i-offset)*DAY));
+ const hits=Array.from({length:7},(_,i)=>days.has(keyAt(i)));
+ return {hits,count:hits.filter(Boolean).length,last:hits.filter((_,i)=>i<=offset&&days.has(keyAt(i-7))).length};
+}
+function paceEligible(d){return app.schemes.some(s=>d>=s.from&&d<=effectiveEnd(s))}
+function renderPace(h,today){
+ $('pace').hidden=!app.schemes.length;
+ if(!app.schemes.length)return;
+ const {hits,count,last}=paceWeek(h.days,today),goal=Number($('paceGoal').value);
+ $('paceTrack').innerHTML=hits.map(hit=>'<i class="'+(hit?'hit':'')+'"></i>').join('');
+ $('paceLine').textContent=(count>=goal?'Weekly goal met! ':'')+count+' '+(count===1?'day':'days')+' saved this week · Goal '+goal+' '+(goal===1?'day':'days');
+ $('paceCompare').textContent='Monday to Sunday · '+last+' '+(last===1?'day':'days')+' by this point last week.';
+ if(!paceMonth)paceMonth=today.slice(0,7);
+ const start=paceMonth+'-01',first=new Date(start),offset=(first.getUTCDay()+6)%7;
+ $('paceMonth').textContent=pretty(start,{month:'long',year:'numeric'});
+ $('paceNext').disabled=paceMonth>=today.slice(0,7);
+ $('pacePrev').disabled=paceMonth<=app.schemes.map(s=>s.from.slice(0,7)).sort()[0];
+ let grid=['M','T','W','T','F','S','S'].map(x=>'<span>'+x+'</span>').join('')+'<span></span>'.repeat(offset);
+ let saved=0,zero=0,unlogged=0;
+ for(let i=0;i<31;i++){
+  const d=dateKey(new Date(+first+i*DAY));
+  if(!d.startsWith(paceMonth))break;
+  const enabled=d<=today&&paceEligible(d),hit=h.days.has(d),miss=h.misses.has(d);
+  if(enabled){if(hit)saved++;else if(miss)zero++;else unlogged++}
+  const label=!enabled?'Unavailable':hit?'Saved':miss?'Nothing saved':'Unlogged';
+  grid+='<button data-log-date="'+d+'" aria-label="'+d+' '+label+'" '+(enabled?'':'disabled ')+(d===today?'aria-current="date" ':'')+'class="'+(hit?'saved':'')+'">'+(i+1)+'<small>'+(!enabled?'&nbsp;':hit?'✓':miss?'0':'•')+'</small></button>';
+ }
+ $('paceGrid').innerHTML=grid;
+ $('paceStats').textContent=saved+' saved · '+zero+' at ₹0 · '+unlogged+' unlogged';
+}
+function shiftPace(n){
+ const d=new Date(paceMonth+'-01');d.setUTCMonth(d.getUTCMonth()+n);
+ paceMonth=dateKey(d).slice(0,7);renderAll();
+}
+$('pacePrev').onclick=()=>shiftPace(-1);
+$('paceNext').onclick=()=>shiftPace(1);
+for(const id of ['habitWeek','paceGrid'])$(id).addEventListener('click',e=>{
+ const b=e.target.closest('button[data-log-date]');if(!b||b.disabled)return;
+ boardDate=b.dataset.logDate;renderAll();navigate('daily');
+});
 function streakStats(schemes,today){const days=new Set(),misses=new Set();for(const s of schemes){for(const date of Object.keys(s.marks)){if(date>today||date<s.from||date>effectiveEnd(s))continue;if(actualOn(s,date)>0)days.add(date);else if(s.marks[date]==='no')misses.add(date)}}const ordered=[...days].sort();let run=0,best=0,prev=null;for(const d of ordered){run=prev&&Date.parse(d)-Date.parse(prev)===DAY?run+1:1;best=Math.max(best,run);prev=d}let current=0;const yesterday=dateKey(new Date(Date.parse(today)-DAY));let t=Date.parse(days.has(today)||misses.has(today)?today:yesterday);while(days.has(dateKey(new Date(t)))){current++;t-=DAY}return{days,misses,current,best}}
 function renderHabits(totals){const today=localToday(),h=streakStats(app.schemes,today);$('habitPanel').hidden=false;
-const first=!app.schemes.length;
+renderPace(h,today);const first=!app.schemes.length;
 $('streakLabel').textContent=first?'Your savings habit':'Current streak';
 $('currentStreak').textContent=first?'Day':h.current;
 $('dayUnit').textContent=first?'one':h.current===1?'day':'days';
 $('habitNote').textContent=first?'Choose a goal. Log what you save each day.':h.days.has(today)?'You saved today. Your streak is up to date.':h.misses.has(today)?'Check-in logged. Start fresh tomorrow.':'A day counts when you log any amount above ₹0.';
 document.querySelector('.journal .hero').hidden=first;
 document.querySelector('.topic-list-panel').hidden=first;
-$('milestonePanel').hidden=app.schemes.length===0;$('bestStreak').textContent=h.best;$('savingDays').textContent=h.days.size;$('habitWeek').innerHTML=Array.from({length:7},(_,i)=>{const d=dateKey(new Date(Date.parse(today)-(6-i)*DAY));const status=h.days.has(d)?'saved':h.misses.has(d)?'missed':d===today?'today':'pending',symbol=status==='saved'?'✓':status==='missed'?'0':String(Number(d.slice(-2)));return '<div class="habit-day" data-status="'+status+'" aria-label="'+pretty(d,{weekday:'long',day:'numeric',month:'short'})+': '+(status==='today'?'not recorded':status)+'"><span>'+pretty(d,{weekday:'short'})+'</span><span>'+symbol+'</span></div>'}).join('');
+$('milestonePanel').hidden=app.schemes.length===0;$('bestStreak').textContent=h.best;$('savingDays').textContent=h.days.size;$('habitWeek').innerHTML=Array.from({length:7},(_,i)=>{const d=dateKey(new Date(Date.parse(today)-(6-i)*DAY));const status=h.days.has(d)?'saved':h.misses.has(d)?'missed':d===today?'today':'pending',symbol=status==='saved'?'✓':status==='missed'?'0':String(Number(d.slice(-2)));const tag=paceEligible(d)?'button':'div';return '<'+tag+' data-log-date="'+d+'" class="habit-day" data-status="'+status+'" aria-label="'+pretty(d,{weekday:'long',day:'numeric',month:'short'})+': '+(status==='today'?'not recorded':status)+'"><span>'+pretty(d,{weekday:'short'})+'</span><span>'+symbol+'</span></'+tag+'>'}).join('');
 $('milestoneList').innerHTML=totals.filter(t=>t.target>0).map(({s,actual,target})=>{const pct=actual/target*100,steps=[25,50,75,100],next=steps.find(v=>pct<v);return '<article class="milestone-row"><div class="row"><b>'+escapeHTML(s.name)+'</b><strong>'+Math.min(pct,100).toFixed(0)+'%</strong></div><div class="milestone-steps">'+steps.map(v=>'<span class="milestone-step '+(pct>=v?'achieved':'')+'" aria-label="'+v+' percent '+(pct>=v?'achieved':'not yet reached')+'">'+(pct>=v?'✓ ':'')+v+'%</span>').join('')+'</div><p class="foot">'+(next?'Next milestone: '+money(Math.ceil(target*next/100))+' · '+money(Math.max(0,Math.ceil(target*next/100)-actual))+' to go':'Target achieved. Well done!')+'</p></article>'}).join('')||'<p class="foot">Set a positive savings target to track milestones.</p>';
 renderReminder()}
 function renderReminder(){const t=localToday(),now=new Date(),hh=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'),pending=app.schemes.filter(s=>amountOn(s,t)!==null&&!s.marks[t]).length;$('reminderBanner').hidden=!reminder||hh<reminder.time||!pending;$('reminderDue').textContent=pending+' '+(pending===1?'topic':'topics')+' not recorded today';$('reminderTime').value=reminder?.time??$('reminderTime').value??'20:00';$('reminderState').textContent=reminder?'Daily in-app reminder enabled at '+reminder.time:'Reminder is off';$('reminderOff').disabled=!reminder;$('reminderCalendar').disabled=!reminder}
