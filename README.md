@@ -2,7 +2,7 @@
 
 Small steps. Big dreams.
 
-A mobile-friendly savings habit tracker. The static edition stores savings locally in the user's browser. No banking credentials or user records are included in this repository.
+A mobile-friendly savings habit tracker. Log amounts you set aside elsewhere and track streaks and milestones. PiggySteps never receives, holds or transfers money. The static edition stores entries locally in the user's browser. No banking credentials or user records are included in this repository.
 
 ## Run locally
 

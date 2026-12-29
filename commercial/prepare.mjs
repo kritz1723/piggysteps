@@ -14,7 +14,7 @@ next=next.replace('</main>','<section class="view" id="view-family" hidden><div 
 next=next.replace('<section class="panel" id="appearance">','<section class="panel" id="cloudProfile"></section><section class="panel"><div class="row"><div><h2>Family goals</h2><p class="muted">Save with invited family members.</p></div><button id="openFamily" class="solid">Open</button></div></section><section class="panel" id="appearance">');
 next=next.replace('All topics are saved on this device. Export a backup to keep your records safe or move them to another device.','Your signed-in account syncs savings across devices. Export backups for an additional copy.').replace('All plans and markings stay in your device\'s browser storage. Clearing browser data can remove them. Export a backup regularly.','Your personal plans sync to your account. Shared family goals are visible only to invited members.');
 next=next.replace('Your tracker can be used offline after its first load.','An internet connection is required for account sync.');
-next=next.replace('<script src="./app.js?v=15"></script>','<script src="./app.js?v=15"></script><script type="module" src="./cloud.js"></script>');
+next=next.replace('<script src="./app.js?v=16"></script>','<script src="./app.js?v=16"></script><script type="module" src="./cloud.js"></script>');
 await writeFile(resolve(dest,'index.html'),next);
 let app=await readFile(resolve(dest,'app.js'),'utf8');
 // Commercial edition starts empty, then loads only the authenticated user’s state.
